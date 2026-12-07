@@ -1,0 +1,14 @@
+{
+  "name": "conclave",
+  "version": "0.1.0",
+  "description": "Agent-orchestrated framework for authorized, scope-bound penetration testing",
+  "license": "MIT",
+  "bin": { "conclave": "orchestrator.js" },
+  "scripts": {
+    "start": "node orchestrator.js",
+    "demo": "CONCLAVE_MOCK=1 node orchestrator.js"
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.0"
+  }
+}

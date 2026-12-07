@@ -1,2 +1,4 @@
 .env
 guard/audit.log
+out/
+node_modules/

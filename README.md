@@ -35,9 +35,36 @@ per engagement. You are responsible for holding that authorization.
 
 Lead plan → council review → consolidated plan → knowledge pool → worker runs
 a phase through the scope-guarded tool runner → results back into the pool →
-re-plan.
+report.
 
-See [`SETUP.md`](./SETUP.md) for setup and the tool runner, and
+```
+orchestrator.js        the loop that ties everything together
+agents/lead.js         derives the per-phase task list from scope + methodology
+agents/council.js      critic, security expert, prioritizer review the plan
+agents/worker.js       runs the next task via the guarded tool runner
+agents/report.js       builds the report from the knowledge pool
+lib/pool.js            knowledge pool (Postgres in prod, in-memory for dev)
+guard/scope-guard.js   hard scope enforcement, checked before every action
+tools/toolrunner.js    safe tool execution (execFile, no shell)
+config/scope.json      authorized scope (localhost out of the box)
+config/methodology.json pentest phases and ordering
+```
+
+The agent action space is deterministic: the lead can only generate tasks over
+in-scope hosts, ports and tools. The LLM reasons about order and findings, it
+never invents a target. Non-intrusive phases run autonomously; exploitation is a
+gate and never runs without approval.
+
+### Quick demo
+
+Runs the full loop against `localhost` without an API key or network (mock LLM):
+
+```bash
+npm run demo
+cat out/report.md
+```
+
+See [`SETUP.md`](./SETUP.md) for the real setup and the tool runner, and
 [`HANDOVER.md`](./HANDOVER.md) for the operating rules.
 
 ## License

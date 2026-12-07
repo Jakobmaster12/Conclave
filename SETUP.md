@@ -105,3 +105,34 @@ Der Node-Code läuft, aber `nmap`, `httpx`, `nuclei`, `ffuf`, `whatweb` müssen 
 2. Einen eigenen Runner-Container (zum Beispiel Kali-Basis) danebenstellen, n8n ruft ihn über HTTP oder SSH. Trennt Tools von n8n.
 
 ffuf braucht zusätzlich eine Wordlist (Pfad in den Optionen, Standard zeigt auf SecLists).
+
+## Die Engine (Agenten-Loop)
+
+Das Herzstück ist ein Node-Orchestrator, der den ganzen Ablauf fährt. Er läuft als ein Prozess (lokal, in einem Runner-Container oder von n8n per Execute Command angestoßen) und teilt den Zustand über den Wissenspool.
+
+```bash
+# Testlauf gegen localhost, ohne API-Key und ohne Netz (Mock-LLM)
+npm run demo
+cat out/report.md
+cat out/audit.json
+
+# Echter Lauf mit LLM
+ANTHROPIC_API_KEY=sk-... node orchestrator.js
+
+# Mit Postgres als Pool statt In-Memory (für Betrieb mit n8n)
+DATABASE_URL=postgres://conclave:PASSWORT@127.0.0.1:5432/conclave ANTHROPIC_API_KEY=sk-... node orchestrator.js
+```
+
+Ablauf pro Lauf: Der Lead plant jede Phase aus Scope und Methodik, das Council (Kritiker, Security-Experte, Priorisierer) prüft den Plan, die Worker arbeiten die Aufgaben über den Tool-Runner ab und schreiben Findings in den Pool, am Ende baut der Reporting-Agent `out/report.md`. Die Exploitation-Phase ist ein Gate und wird nie automatisch ausgeführt.
+
+### Komponenten
+
+- `lib/pool.js` Wissenspool. Ohne `DATABASE_URL` In-Memory (ein Prozess), mit `DATABASE_URL` Postgres (geteilt, für n8n).
+- `db/schema.sql` Tabellen des Pools. Wird bei Postgres automatisch angelegt.
+- `lib/llm.js` Anthropic-Aufruf. Mock an, wenn `CONCLAVE_MOCK=1` oder kein `ANTHROPIC_API_KEY`. Modell über `CONCLAVE_MODEL`.
+- `agents/` Lead, Council, Worker, Report.
+- `orchestrator.js` die Schleife.
+
+### Tools bereitstellen
+
+Die Tools (nmap, httpx, nuclei, ffuf, whatweb) müssen dort installiert sein, wo der Orchestrator läuft. Für n8n entweder ein eigenes Image oder ein Runner-Container auf Kali-Basis, siehe oben. Ohne installiertes Tool meldet der Runner sauber "nicht installiert" und überspringt die Aufgabe, der Lauf bricht nicht ab.

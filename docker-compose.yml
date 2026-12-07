@@ -11,13 +11,28 @@ services:
       - GENERIC_TIMEZONE=Europe/Vienna
       - TZ=Europe/Vienna
       - N8N_DIAGNOSTICS_ENABLED=false
-      - N8N_VERSION_NOTIFICATIONS_ENABLED=true
-      # Alte Ausführungen nach 7 Tagen löschen
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=168
     volumes:
       - n8n_data:/home/node/.n8n
       - ./workflows:/workflows:ro
+    depends_on:
+      - pool
+
+  # Wissenspool: gemeinsamer Zustand der Agenten
+  pool:
+    image: postgres:16-alpine
+    container_name: conclave-pool
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      - POSTGRES_DB=conclave
+      - POSTGRES_USER=conclave
+      - POSTGRES_PASSWORD=${POOL_PASSWORD}
+    volumes:
+      - pool_data:/var/lib/postgresql/data
 
 volumes:
   n8n_data:
+  pool_data:
