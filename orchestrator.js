@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const { makePool, id } = require('./lib/pool.js');
+const treeView = require('./lib/tree.js');
 const lead = require('./agents/lead.js');
 const council = require('./agents/council.js');
 const worker = require('./agents/worker.js');
@@ -61,7 +62,7 @@ async function main() {
         pending.push({ phase: ph.id, task: `${r.task.tool} ${r.task.host}:${r.task.port || ''}`, reason: r.reason });
         console.log(`  GATE: ${r.task.tool} ${r.task.host} braucht Freigabe (${r.reason})`);
       } else if (r.status === 'done') {
-        console.log(`  ok: ${r.task.tool} ${r.task.host}${r.task.port ? ':' + r.task.port : ''} -> ${r.findings} Finding(s)`);
+        console.log(`  ok: ${r.task.tool} ${r.task.host}${r.task.port ? ':' + r.task.port : ''} -> ${r.digest}`);
       } else {
         console.log(`  skip: ${r.task.tool} ${r.task.host} (${r.reason})`);
       }
@@ -75,6 +76,10 @@ async function main() {
   const md = await report.build(pool, eng);
   fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'out', 'report.md'), md);
+
+  const nodes = await pool.getNodes(eng.id);
+  console.log('\n== Task Tree ==');
+  console.log(treeView.render(nodes));
 
   console.log(`\nBericht: out/report.md`);
   if (pending.length) {

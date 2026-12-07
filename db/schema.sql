@@ -33,9 +33,23 @@ CREATE TABLE IF NOT EXISTS findings (
   engagement_id TEXT NOT NULL REFERENCES engagements(id),
   phase         TEXT NOT NULL,
   source_task   TEXT,
+  node_id       TEXT,
   title         TEXT NOT NULL,
   detail        TEXT,
   severity      TEXT NOT NULL DEFAULT 'info',     -- info | low | medium | high | critical
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Pentesting Task Tree. Bildet den Zustand als Baum ab (Ziel, Host, Dienst,
+-- Aufgabe), damit der Lead strukturiert plant und den Kontext nicht verliert.
+CREATE TABLE IF NOT EXISTS tree_nodes (
+  id            TEXT PRIMARY KEY,
+  engagement_id TEXT NOT NULL REFERENCES engagements(id),
+  parent        TEXT,
+  kind          TEXT NOT NULL,                    -- goal | host | service | task
+  label         TEXT NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'pending',  -- pending | active | done | needs_approval | error
+  ref           TEXT,                             -- optional: Task-ID bei kind=task
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

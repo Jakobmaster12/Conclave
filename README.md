@@ -42,13 +42,20 @@ orchestrator.js        the loop that ties everything together
 agents/lead.js         derives the per-phase task list from scope + methodology
 agents/council.js      critic, security expert, prioritizer review the plan
 agents/worker.js       runs the next task via the guarded tool runner
+agents/parser.js       condenses raw tool output before it enters the pool
 agents/report.js       builds the report from the knowledge pool
 lib/pool.js            knowledge pool (Postgres in prod, in-memory for dev)
+lib/tree.js            renders the pentesting task tree
 guard/scope-guard.js   hard scope enforcement, checked before every action
 tools/toolrunner.js    safe tool execution (execFile, no shell)
 config/scope.json      authorized scope (localhost out of the box)
 config/methodology.json pentest phases and ordering
 ```
+
+State lives in a **pentesting task tree** (goal → host → service → task), so the
+lead plans from structure instead of a flat list and does not lose context over
+a long engagement. A dedicated parsing step condenses verbose tool output before
+it reaches the pool.
 
 The agent action space is deterministic: the lead can only generate tasks over
 in-scope hosts, ports and tools. The LLM reasons about order and findings, it
