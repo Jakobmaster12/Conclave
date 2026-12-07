@@ -1,0 +1,52 @@
+{
+  "note": "Ablauf eines Pentests. Agenten arbeiten die Phasen der Reihe nach ab. Eine spaetere Phase startet erst, wenn die vorige im Pool als abgeschlossen steht. Phasen mit gate brauchen Freigabe.",
+  "phases": [
+    {
+      "id": "recon",
+      "name": "Reconnaissance",
+      "goal": "Ziel kennenlernen, Dienste und Technologien identifizieren",
+      "tools": ["whatweb", "curl", "httpx"],
+      "gate": false
+    },
+    {
+      "id": "scanning",
+      "name": "Scanning",
+      "goal": "Offene Ports und Dienste erfassen",
+      "tools": ["nmap"],
+      "gate": false,
+      "requires": ["recon"]
+    },
+    {
+      "id": "enumeration",
+      "name": "Enumeration",
+      "goal": "Dienste genauer untersuchen, Inhalte und Endpunkte finden",
+      "tools": ["httpx", "ffuf", "nmap"],
+      "gate": false,
+      "requires": ["scanning"]
+    },
+    {
+      "id": "vuln_analysis",
+      "name": "Vulnerability Analysis",
+      "goal": "Bekannte Schwachstellen pruefen und bewerten",
+      "tools": ["nuclei"],
+      "gate": false,
+      "requires": ["enumeration"]
+    },
+    {
+      "id": "exploitation",
+      "name": "Exploitation",
+      "goal": "Gefundene Schwachstellen belegen, nur nach Freigabe",
+      "tools": [],
+      "gate": true,
+      "requires": ["vuln_analysis"]
+    },
+    {
+      "id": "reporting",
+      "name": "Reporting",
+      "goal": "Findings aus dem Pool zu einem Bericht zusammenfassen",
+      "tools": [],
+      "gate": false,
+      "requires": ["vuln_analysis"]
+    }
+  ]
+}

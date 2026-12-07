@@ -1,0 +1,173 @@
+{
+  "name": "Security: CISA KEV Monitor mit Claude",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "d3a2f597-1136-41b5-8fd2-4fe02ed4a4cb",
+      "name": "Täglich 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+        "options": {}
+      },
+      "id": "16ef1388-502b-4028-b626-468f9bab51ca",
+      "name": "CISA KEV laden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Anpassen: Produkte/Hersteller aus deinem Stack, damit Claude die Relevanz bewertet\nconst MEIN_STACK = ['Microsoft', 'Fortinet', 'Cisco', 'Ivanti', 'VMware', 'Atlassian', 'Linux'];\nconst TAGE_ZURUECK = 2;\n\nconst vulns = $input.first().json.vulnerabilities || [];\nconst grenze = new Date();\ngrenze.setDate(grenze.getDate() - TAGE_ZURUECK);\n\nconst neu = vulns.filter(v => new Date(v.dateAdded) >= grenze);\n\n// Keine neuen Einträge: Workflow endet hier\nif (neu.length === 0) {\n  return [];\n}\n\nconst liste = neu.map(v =>\n  `- ${v.cveID} | ${v.vendorProject} ${v.product} | ${v.vulnerabilityName}\\n` +\n  `  Ransomware: ${v.knownRansomwareCampaignUse} | Frist (CISA): ${v.dueDate}\\n` +\n  `  ${v.shortDescription}`\n).join('\\n');\n\nconst prompt =\n  `Neue Einträge im CISA KEV Katalog (aktiv ausgenutzte Schwachstellen):\\n\\n${liste}\\n\\n` +\n  `Mein Stack: ${MEIN_STACK.join(', ')}\\n\\n` +\n  `Bewerte jede CVE kurz: Priorität (kritisch, hoch, mittel), betrifft sie meinen Stack (ja/nein), ` +\n  `und eine konkrete nächste Maßnahme. Am Anfang eine Zeile mit dem Wichtigsten. ` +\n  `Antworte knapp auf Deutsch, maximal 1500 Zeichen, ohne Einleitung.`;\n\nreturn [{\n  json: {\n    anzahl: neu.length,\n    cves: neu.map(v => v.cveID),\n    body: {\n      model: 'claude-sonnet-5-5',\n      max_tokens: 1024,\n      system: 'Du bist ein erfahrener Security-Analyst und schreibst kurze, umsetzbare Lageberichte.',\n      messages: [{ role: 'user', content: prompt }]\n    }\n  }\n}];"
+      },
+      "id": "6d7ce51d-9d47-42be-af0e-1bd96375bd42",
+      "name": "Neue KEVs filtern + Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "id": "64cf5921-80a7-4a28-b139-ce66a2901d9f",
+      "name": "Claude bewerten",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const antwort = $input.first().json;\nconst text = (antwort.content || [])\n  .filter(b => b.type === 'text')\n  .map(b => b.text)\n  .join('\\n');\n\nconst meta = $('Neue KEVs filtern + Prompt').first().json;\nlet nachricht = `**CISA KEV Update: ${meta.anzahl} neue CVE(s)**\\n${text}`;\n\n// Discord erlaubt max. 2000 Zeichen pro Nachricht\nif (nachricht.length > 1950) {\n  nachricht = nachricht.slice(0, 1950) + '\\n[gekürzt]';\n}\n\nreturn [{ json: { nachricht, cves: meta.cves } }];"
+      },
+      "id": "3d175dce-3ff5-447a-a31d-cbb81c3d4731",
+      "name": "Nachricht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://discord.com/api/webhooks/DEINE_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.nachricht }) }}",
+        "options": {}
+      },
+      "id": "65c7dc8a-383b-4f01-b290-cf5fa1acb725",
+      "name": "An Discord senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Täglich 08:00": {
+      "main": [
+        [
+          {
+            "node": "CISA KEV laden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CISA KEV laden": {
+      "main": [
+        [
+          {
+            "node": "Neue KEVs filtern + Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neue KEVs filtern + Prompt": {
+      "main": [
+        [
+          {
+            "node": "Claude bewerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude bewerten": {
+      "main": [
+        [
+          {
+            "node": "Nachricht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nachricht bauen": {
+      "main": [
+        [
+          {
+            "node": "An Discord senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}
