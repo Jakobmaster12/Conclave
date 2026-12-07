@@ -17,9 +17,9 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const guard = require('../guard/scope-guard.js');
+const engagement = require('../lib/engagement.js');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCOPE_FILE = path.join(ROOT, 'config', 'scope.json');
 const METHOD_FILE = path.join(ROOT, 'config', 'methodology.json');
 
 function target(host, port) {
@@ -63,7 +63,7 @@ function phaseAllowsTool(methodology, phaseId, tool) {
 
 // Hauptfunktion. completedPhases: Liste bereits abgeschlossener Phasen aus dem Pool.
 async function run(req, { dry = false, completedPhases = [] } = {}) {
-  const scope = JSON.parse(fs.readFileSync(SCOPE_FILE, 'utf8'));
+  const scope = engagement.loadScope();
   const methodology = JSON.parse(fs.readFileSync(METHOD_FILE, 'utf8'));
   const { tool, host, port, phase, options = {} } = req;
 

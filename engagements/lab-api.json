@@ -1,0 +1,23 @@
+{
+  "engagement": {
+    "name": "lab-api",
+    "authorized_by": "Jakob Weilhartner",
+    "authorization_note": "Eigene lokale API-Testinstanz, nur localhost.",
+    "valid_until": "2027-12-31",
+    "active": true
+  },
+  "allow": {
+    "hosts": ["127.0.0.1"],
+    "ports": [3000, 8000],
+    "tools": ["httpx", "nuclei", "ffuf", "curl"],
+    "exclude_hosts": []
+  },
+  "deny": {
+    "block_private_ranges": true,
+    "block_public": true
+  },
+  "limits": {
+    "max_rate_per_sec": 30,
+    "require_human_gate_for": ["exploit", "write", "bruteforce", "dos"]
+  }
+}

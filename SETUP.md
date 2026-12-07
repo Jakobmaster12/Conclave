@@ -136,3 +136,51 @@ Ablauf pro Lauf: Der Lead plant jede Phase aus Scope und Methodik, das Council (
 ### Tools bereitstellen
 
 Die Tools (nmap, httpx, nuclei, ffuf, whatweb) müssen dort installiert sein, wo der Orchestrator läuft. Für n8n entweder ein eigenes Image oder ein Runner-Container auf Kali-Basis, siehe oben. Ohne installiertes Tool meldet der Runner sauber "nicht installiert" und überspringt die Aufgabe, der Lauf bricht nicht ab.
+
+## Mehrere Aufträge (Engagement-Modell)
+
+Ein Auftrag ist eine Scope-Datei. Standard ist `config/scope.json` (localhost). Weitere Aufträge liegen in `engagements/<name>.json` und werden per Name gewählt.
+
+```bash
+# Standard (localhost)
+npm run demo
+
+# benannter Auftrag
+CONCLAVE_ENGAGEMENT=lab-api node orchestrator.js --engagement lab-api
+```
+
+`engagements/_template.json` ist die Vorlage für einen echten Kundenauftrag. Darin:
+- `engagement.active` steht auf `false`, bis die Freigabe vorliegt. Der Guard lehnt sonst alles ab.
+- `engagement.authorization_ref` verweist auf das unterschriebene Dokument.
+- `allow.exclude_hosts` sperrt einzelne Systeme hart aus, auch wenn sie sonst im Scope wären.
+- `rules.window.not_before` und `not_after` begrenzen das Testfenster. Außerhalb lehnt der Guard ab.
+- `limits.max_rate_per_sec` setzt das Rate-Limit laut Programmregeln.
+
+Kopieren, ausfüllen, erst dann `active` auf `true`.
+
+## Runner-Image mit Tools
+
+Der Orchestrator ruft die Tools auf, also müssen sie dort vorhanden sein, wo er läuft. `Dockerfile.runner` baut ein Kali-basiertes Image mit nmap, nuclei, ffuf, httpx, whatweb und SecLists plus Node und dem Code.
+
+```bash
+# Image bauen
+docker compose --profile runner build runner
+
+# Auftrag im Runner fahren (Pool und Key per Umgebung)
+docker compose --profile runner run --rm \
+  -e ANTHROPIC_API_KEY=sk-... \
+  runner node orchestrator.js --engagement lab-api
+
+# Bericht aus dem Container holen
+docker compose --profile runner run --rm runner cat out/report.md
+```
+
+Der Runner startet nicht bei `docker compose up`, nur über das Profil `runner`. So bleibt n8n plus Pool leichtgewichtig.
+
+## Echten LLM-Key prüfen
+
+```bash
+ANTHROPIC_API_KEY=sk-... npm run check-llm
+```
+
+Macht einen minimalen Aufruf und meldet, ob Key und Modell funktionieren. Danach läuft der Orchestrator ohne `CONCLAVE_MOCK` mit echtem Reasoning.

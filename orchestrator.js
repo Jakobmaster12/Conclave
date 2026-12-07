@@ -18,13 +18,19 @@ const fs = require('fs');
 const path = require('path');
 const { makePool, id } = require('./lib/pool.js');
 const treeView = require('./lib/tree.js');
+const engagement = require('./lib/engagement.js');
 const lead = require('./agents/lead.js');
 const council = require('./agents/council.js');
 const worker = require('./agents/worker.js');
 const report = require('./agents/report.js');
 
 const ROOT = __dirname;
-const scope = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'scope.json'), 'utf8'));
+
+// Auftrag waehlen: --engagement <name> oder CONCLAVE_ENGAGEMENT, sonst Standard.
+const engArg = (() => { const i = process.argv.indexOf('--engagement'); return i >= 0 ? process.argv[i + 1] : undefined; })();
+if (engArg) process.env.CONCLAVE_ENGAGEMENT = engArg;
+
+const scope = engagement.loadScope();
 const methodology = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'methodology.json'), 'utf8'));
 
 async function main() {

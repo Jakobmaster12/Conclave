@@ -1,0 +1,34 @@
+{
+  "_hinweis": "Vorlage fuer einen echten Auftrag. Kopieren nach engagements/<name>.json und ausfuellen. Start: CONCLAVE_ENGAGEMENT=<name> node orchestrator.js",
+  "engagement": {
+    "name": "kunde-xy",
+    "client": "Kunde XY GmbH",
+    "authorized_by": "Name und Funktion des Freigebers beim Kunden",
+    "authorization_ref": "Pfad oder ID des unterschriebenen Authorization-Dokuments",
+    "authorization_note": "Nur mit gueltiger schriftlicher Freigabe aktiv schalten.",
+    "valid_until": "2027-06-30",
+    "active": false
+  },
+  "allow": {
+    "hosts": ["app.kunde-xy.example", "api.kunde-xy.example"],
+    "ports": [443],
+    "tools": ["httpx", "nuclei", "ffuf", "whatweb", "curl"],
+    "exclude_hosts": ["prod-db.kunde-xy.example"]
+  },
+  "deny": {
+    "block_private_ranges": true,
+    "block_public": false
+  },
+  "limits": {
+    "max_rate_per_sec": 20,
+    "require_human_gate_for": ["exploit", "write", "bruteforce", "dos"]
+  },
+  "rules": {
+    "window": {
+      "not_before": "2027-05-01T22:00:00Z",
+      "not_after": "2027-05-15T04:00:00Z"
+    },
+    "contact": "Notfallkontakt beim Kunden, Name und Telefon",
+    "notes": "Verbotene Techniken laut Programmregeln hier festhalten."
+  }
+}

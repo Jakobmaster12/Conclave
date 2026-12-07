@@ -6,7 +6,8 @@
   "bin": { "conclave": "orchestrator.js" },
   "scripts": {
     "start": "node orchestrator.js",
-    "demo": "CONCLAVE_MOCK=1 node orchestrator.js"
+    "demo": "CONCLAVE_MOCK=1 node orchestrator.js",
+    "check-llm": "node scripts/check-llm.js"
   },
   "optionalDependencies": {
     "pg": "^8.13.0"

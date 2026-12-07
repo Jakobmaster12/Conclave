@@ -33,6 +33,22 @@ services:
     volumes:
       - pool_data:/var/lib/postgresql/data
 
+  # Runner mit den Pentest-Tools. Startet nicht bei "up", nur per Profil:
+  #   docker compose --profile runner build runner
+  #   docker compose --profile runner run --rm runner node orchestrator.js --engagement lab-api
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+    image: conclave-runner
+    profiles: ["runner"]
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CONCLAVE_MODEL=${CONCLAVE_MODEL:-claude-sonnet-5-5}
+      - DATABASE_URL=postgres://conclave:${POOL_PASSWORD}@pool:5432/conclave
+    depends_on:
+      - pool
+
 volumes:
   n8n_data:
   pool_data:

@@ -1,0 +1,27 @@
+# Runner-Image: enthaelt die Pentest-Tools plus Node und den Conclave-Code.
+# Der Orchestrator laeuft hier, damit die Tools wirklich verfuegbar sind.
+# Basis Kali, weil nmap, nuclei, ffuf, httpx, whatweb und seclists dort paketiert sind.
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      nodejs npm \
+      nmap \
+      whatweb \
+      ffuf \
+      nuclei \
+      httpx-toolkit \
+      seclists \
+      ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/conclave
+COPY package.json ./
+# Nur optionale Abhaengigkeiten (pg); schlaegt der Build fehl, laeuft es trotzdem In-Memory
+RUN npm install --omit=dev || true
+COPY . .
+
+# Standard: Demo-Lauf. Im Betrieb ueberschreiben, z.B.
+#   docker run --rm -e ANTHROPIC_API_KEY=... -e CONCLAVE_ENGAGEMENT=lab-api conclave-runner node orchestrator.js --engagement lab-api
+CMD ["npm", "run", "demo"]

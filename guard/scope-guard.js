@@ -9,9 +9,8 @@
 
 const fs = require('fs');
 const path = require('path');
+const engagement = require('../lib/engagement.js');
 
-const ROOT = path.resolve(__dirname, '..');
-const SCOPE_FILE = path.join(ROOT, 'config', 'scope.json');
 const AUDIT_FILE = path.join(__dirname, 'audit.log');
 
 function inPrivateRange(ip) {
@@ -36,10 +35,23 @@ function evaluate(req, scope) {
   if (scope.engagement.valid_until && new Date(scope.engagement.valid_until) < new Date()) {
     return { decision: 'deny', reason: 'Engagement abgelaufen' };
   }
+  // Zeitfenster der Rules of Engagement
+  const now = new Date();
+  const win = (scope.rules && scope.rules.window) || {};
+  if (win.not_before && now < new Date(win.not_before)) {
+    return { decision: 'deny', reason: `Testfenster beginnt erst ${win.not_before}` };
+  }
+  if (win.not_after && now > new Date(win.not_after)) {
+    return { decision: 'deny', reason: `Testfenster endete ${win.not_after}` };
+  }
   if (!host || !tool || !action) {
     return { decision: 'deny', reason: 'host, tool oder action fehlt' };
   }
 
+  // Ausdruecklich ausgeschlossene Hosts (Rules of Engagement) zuerst
+  if ((scope.allow.exclude_hosts || []).includes(host)) {
+    return { decision: 'deny', reason: `Host ${host} ist ausgeschlossen` };
+  }
   // Host: nur explizit erlaubte. Loopback ist ok wenn gelistet.
   const allowedHosts = scope.allow.hosts || [];
   if (!allowedHosts.includes(host)) {
@@ -91,7 +103,7 @@ if (require.main === module) {
 
   let scope;
   try {
-    scope = JSON.parse(fs.readFileSync(SCOPE_FILE, 'utf8'));
+    scope = engagement.loadScope();
   } catch (e) {
     console.error('Scope-Datei nicht lesbar: ' + e.message);
     process.exit(1);
