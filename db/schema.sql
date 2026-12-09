@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 -- Conclave Wissenspool. Gemeinsamer Zustand aller Agenten.
 -- In n8n teilen sich getrennte Workflow-Ausfuehrungen diesen Zustand ueber Postgres.
 
@@ -61,3 +62,57 @@ CREATE TABLE IF NOT EXISTS audit (
   kind          TEXT,
   payload       JSONB
 );
+=======
+CREATE TABLE IF NOT EXISTS engagements (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  scope_json JSONB,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS logs (
+  id SERIAL PRIMARY KEY,
+  eng_id TEXT,
+  actor TEXT,
+  action TEXT,
+  payload JSONB,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS nodes (
+  id TEXT PRIMARY KEY,
+  eng_id TEXT,
+  type TEXT,
+  status TEXT,
+  phase TEXT,
+  data JSONB,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS gates (
+  id TEXT PRIMARY KEY,
+  eng_id TEXT,
+  phase TEXT,
+  intent JSONB,
+  reason TEXT,
+  created_at TIMESTAMP DEFAULT now(),
+  approved_at TIMESTAMP,
+  approved_by TEXT,
+  approve_reason TEXT,
+  executed_at TIMESTAMP,
+  execution_status TEXT
+);
+
+CREATE TABLE IF NOT EXISTS exploit_proposals (
+  id TEXT PRIMARY KEY,
+  eng_id TEXT,
+  data JSONB,
+  status TEXT DEFAULT 'proposed',
+  evidence TEXT,
+  created_at TIMESTAMP DEFAULT now(),
+  approved_at TIMESTAMP,
+  approved_by TEXT,
+  approve_reason TEXT,
+  executed_at TIMESTAMP
+);
+>>>>>>> 2cc595f (Initial commit with exploit registry and new README)
