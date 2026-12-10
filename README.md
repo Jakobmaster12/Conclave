@@ -1,117 +1,115 @@
-# Conclave
+# PentestAgent
 
-> **An agent-orchestrated framework for authorized, scope-bound penetration testing and bug bounty reconnaissance.**
+> **An AI-powered penetration testing framework that plans, coordinates, and executes authorized security assessments.**
 
-Conclave coordinates a team of LLM agents throughout a penetration testing engagement. A lead agent develops the testing plan, a council of advisors reviews it before execution, and specialized worker agents execute established security tools across the different testing phases.
+PentestAgent brings multiple AI agents together to support the penetration testing process. Instead of relying on a single agent to handle everything, each agent has a specific role.
 
-A shared knowledge pool maintains engagement state and findings, allowing agents to continuously refine their plans based on collected intelligence rather than losing context between phases.
+A lead agent creates the testing plan, a council of advisors reviews it, and specialized worker agents carry out the actual testing using established security tools. All agents share a common knowledge pool, so findings from earlier steps can influence what happens next.
 
-The intelligence lies in the planning and orchestration, not in developing new attack code. Conclave integrates established security tools such as `nmap`, `httpx`, `nuclei`, `ffuf`, `whatweb`, and `sqlmap`. It also includes a strict, double-gated exploit registry.
+The goal is to make penetration testing more structured and efficient through intelligent planning and coordination. PentestAgent does not reinvent existing security tools or generate custom attack code. It builds on tools such as `nmap`, `httpx`, `nuclei`, `ffuf`, `whatweb`, and `sqlmap`, while keeping their execution under strict control.
 
-**Conclave does not include custom exploits.**
+**No custom exploits. No uncontrolled scanning. Every action stays within the defined scope.**
 
 ---
 
 ## Security by Design
 
-Safety is enforced through code-level controls rather than relying on LLM instructions alone.
+PentestAgent is built around one principle: security controls should be enforced by the code itself, not just by instructions given to an AI model.
 
-- **Scope Enforcement:** Every action is validated against the engagement scope before execution. Checks include hosts, ports, tools, and permitted actions. CIDR ranges and wildcards are supported. Anything outside the explicitly defined scope is denied.
-- **Human Approval:** Intrusive actions, including `nuclei` and `ffuf`, require documented human approval for each action. Every exploit requires individual approval per CVE.
-- **Double-Gated Exploitation:** An exploit can only execute when all three conditions are met:
-  1. The target and exploit are permitted by the engagement scope.
-  2. The agent has explicitly proposed the exploit.
-  3. A human has approved the proposal.
-- **Phase Enforcement:** Testing phases can only start once their prerequisites are satisfied. Each tool is restricted to its designated phase.
-- **Safe Process Execution:** All tools are executed through Node.js `execFile` with fixed argument arrays. Shell execution is never used.
-- **Audit Logging:** Every decision is recorded in `out/audit.json`, including the target, tool, action, and reason.
+Every action must pass a scope check before execution. This includes the target host, port, tool, and requested action. CIDR ranges and wildcard domains are supported, but anything outside the configured scope is rejected.
 
-## Authorization
+Actions that could have a significant impact on a target require explicit human approval. This includes tools such as `nuclei` and `ffuf`. Exploit execution has an additional approval process: the target must be in scope, an agent must explicitly propose the exploit, and a human must approve that specific proposal.
 
-Conclave is designed exclusively for systems you are explicitly authorized to test.
+Testing phases also follow a defined order. A phase cannot start until its prerequisites have been met, and tools can only be used in their designated phases.
 
-By default, the scope is restricted to `localhost`. For real-world engagements and bug bounty programs, every target must have documented authorization or be covered by a published program policy.
+To keep execution predictable, tools are launched through Node.js `execFile` using fixed argument arrays. Shell execution is never used. All relevant decisions and actions are recorded in `out/audit.json`, including the target, tool, action, and reason.
 
-Each engagement must explicitly define:
+## Authorization and Scope
 
-- Authorized hosts and ports
-- Permitted tools and actions
-- Testing time window
-- Rate limits
-- Authorization documentation
+PentestAgent is designed exclusively for systems you have explicit permission to test.
 
-**Conclave will not scan any target unless it is explicitly configured in `engagements/<name>.json`.**
+By default, the scope is restricted to `localhost`. Before using the framework in a real engagement or bug bounty program, you must configure the authorized targets and document the permission to test them.
 
-This is intentional.
+Each engagement defines its own hosts, ports, permitted tools, rate limits, testing window, and authorization documentation.
+
+Targets can be defined using individual addresses, CIDR ranges, or wildcard domains.
+
+**PentestAgent will not scan a target unless it is explicitly configured in `engagements/<name>.json`.**
+
+This is a deliberate security restriction, not an optional feature.
 
 ---
 
 ## Architecture
 
-Conclave follows a closed-loop agent orchestration model:
+PentestAgent uses a continuous planning and feedback loop. Agents plan the work, execute approved tasks, analyze the results, and update their shared knowledge before deciding what to do next.
+
+The overall workflow looks like this:
 
 ```text
-Lead Agent
-    |
-    v
-Council Review
-    |
-    v
-Consolidated Testing Plan
-    |
-    v
-Knowledge Pool
-    |
-    v
-Worker Executes Testing Phase
-    |
-    v
-Scope-Guarded Tool Runner
-    |
-    v
-Results Parsed and Stored
-    |
-    v
-Knowledge Pool Updated
-    |
-    v
-Re-planning
-    |
-    +----> Optional Exploit Proposal
-    |             |
-    |             v
-    |       Human Approval
-    |             |
-    |             v
-    |       Exploit Execution
-    |
-    v
-Final Report
+Lead Agent creates a testing plan
+              |
+              v
+       Council reviews it
+              |
+              v
+      Consolidated test plan
+              |
+              v
+       Shared knowledge pool
+              |
+              v
+      Worker executes a task
+              |
+              v
+       Scope-guarded tool runner
+              |
+              v
+       Results are analyzed
+              |
+              v
+       Knowledge pool updated
+              |
+              v
+          Re-planning
+              |
+              +----> Exploit proposal
+              |             |
+              |             v
+              |       Human approval
+              |             |
+              |             v
+              |       Exploit execution
+              |
+              v
+          Final report
 ```
 
 ### Core Components
 
 | Component | Responsibility |
 |---|---|
-| `orchestrator.js` | Main execution loop, phase management, and approval gates |
-| `agents/lead.js` | Generates phase-specific task lists based on scope and methodology |
-| `agents/council.js` | Critic, security expert, and prioritizer review and evaluate the proposed plan |
-| `agents/worker.js` | Executes the next assigned task through the guarded tool runner |
+| `orchestrator.js` | Controls the execution loop, testing phases, and approval gates |
+| `agents/lead.js` | Creates testing tasks based on the scope and methodology |
+| `agents/council.js` | Reviews plans through a critic, security expert, and prioritizer |
+| `agents/worker.js` | Executes assigned tasks using the guarded tool runner |
 | `agents/exploit-worker.js` | Proposes and executes exploits after the required approvals |
-| `agents/parser.js` | Condenses raw tool output before adding it to the knowledge pool |
+| `agents/parser.js` | Processes tool output before storing relevant findings |
 | `agents/report.js` | Generates the final penetration testing report |
-| `lib/pool.js` | Shared knowledge pool (PostgreSQL in production, in-memory in development) |
-| `lib/tree.js` | Renders the hierarchical penetration testing task tree |
-| `guard/scope-guard.js` | Enforces engagement scope before every action |
-| `tools/toolrunner.js` | Executes security tools safely using `execFile` |
-| `tools/exploits/registry.js` | Whitelist of predefined exploits; no Metasploit integration |
-| `scripts/approve.js` | CLI interface for approving gates and exploit proposals |
-| `config/scope.json` | Default scope configuration (`localhost`) |
-| `engagements/_template.json` | Template for configuring individual engagements |
+| `lib/pool.js` | Manages shared engagement knowledge (PostgreSQL in production, in-memory in development) |
+| `lib/tree.js` | Renders the hierarchical testing task tree |
+| `guard/scope-guard.js` | Checks every action against the configured engagement scope |
+| `tools/toolrunner.js` | Runs security tools safely using `execFile` |
+| `tools/exploits/registry.js` | Maintains the predefined exploit whitelist |
+| `scripts/approve.js` | Provides the CLI interface for approving actions and exploit proposals |
+| `config/scope.json` | Defines the default scope (`localhost`) |
+| `engagements/_template.json` | Template for configuring new engagements |
 
-### Knowledge Management
+### Shared Knowledge Pool
 
-Engagement state is maintained in a hierarchical penetration testing task tree:
+One of the main ideas behind PentestAgent is that agents should work with the same engagement context.
+
+Findings are organized in a hierarchical task tree:
 
 ```text
 Goal
@@ -120,34 +118,32 @@ Goal
            └── Task
 ```
 
-This structure allows the lead agent to plan based on the current state of the engagement rather than relying on a flat list of tasks.
+This gives the lead agent a structured overview of what has already been tested, what has been discovered, and what still needs attention.
 
-A dedicated parsing stage reduces verbose tool output before it enters the shared knowledge pool, keeping the information relevant and manageable across longer engagements.
+Raw tool output can be very verbose, so a dedicated parser extracts and condenses relevant information before it enters the knowledge pool. This keeps the shared context useful throughout longer engagements.
 
-### Deterministic Agent Action Space
+### Controlled Agent Actions
 
-The agent action space is deliberately constrained.
+The agents are intentionally limited in what they can do. They can prioritize tasks, adjust testing strategies, and decide which permitted action should come next, but they cannot introduce new targets or bypass the configured scope.
 
-- The lead agent can only generate tasks for in-scope hosts, ports, and permitted tools.
-- LLM agents determine testing priorities and execution order, but cannot independently introduce new targets.
-- Non-intrusive phases can execute autonomously.
-- Intrusive actions require explicit, per-action human approval.
-- Exploit execution always requires the complete double-approval process.
+Non-intrusive testing phases can run autonomously once their prerequisites are satisfied. More intrusive actions require explicit approval for each action. Exploit execution always follows the full approval process.
+
+This keeps the framework flexible enough for AI-driven planning while maintaining predictable execution.
 
 ---
 
 ## Quick Demo
 
-Conclave includes a local demonstration that executes the complete orchestration loop against `localhost`.
+PentestAgent includes a local demo that runs the complete orchestration workflow against `localhost`.
 
-The demo uses a mock LLM and requires neither an API key nor external network access.
+It uses a mock LLM, so you can explore how the agents interact without an API key or external network access.
 
 ```bash
 npm install
 npm run demo
 ```
 
-View the generated report:
+Once the demo finishes, you can inspect the generated report:
 
 ```bash
 cat out/report.md
@@ -155,11 +151,11 @@ cat out/report.md
 
 ---
 
-## Real Engagement Setup
+## Running a Real Engagement
 
 ### 1. Create an Engagement
 
-Copy the provided template:
+Start by copying the provided template:
 
 ```bash
 cp engagements/_template.json engagements/2026-12-kunde.json
@@ -167,20 +163,18 @@ cp engagements/_template.json engagements/2026-12-kunde.json
 
 ### 2. Configure the Scope
 
-Edit the engagement configuration and define:
+Edit the new engagement file and define the targets and permissions for the assessment.
 
-- Authorized hosts and ports
-- Permitted tools
-- Rate limits
-- Testing time window
-- Authorization documentation
+This includes authorized hosts and ports, permitted tools, rate limits, the testing time window, and the authorization document.
 
-CIDR ranges and wildcard domains are supported, for example:
+For example, the following target formats are supported:
 
 ```text
 10.0.0.0/24
 *.kunde.de
 ```
+
+Only targets explicitly included in the configuration can be tested.
 
 ### 3. Start the Engagement
 
@@ -188,11 +182,11 @@ CIDR ranges and wildcard domains are supported, for example:
 CONCLAVE_ENGAGEMENT=2026-12-kunde node orchestrator.js
 ```
 
-### 4. Approve Actions
+### 4. Review and Approve Actions
 
-When the orchestrator pauses for an approval gate or exploit proposal, review and approve it explicitly.
+Whenever an approval gate is reached, the orchestrator pauses and waits for a human decision.
 
-Example:
+For example:
 
 ```bash
 node scripts/approve.js gate_xxxxxxxx \
@@ -200,7 +194,11 @@ node scripts/approve.js gate_xxxxxxxx \
   --reason "Customer authorization confirmed"
 ```
 
+Exploit proposals require their own individual approval.
+
 ### 5. Resume Execution
+
+After reviewing the pending actions, start the orchestrator again:
 
 ```bash
 CONCLAVE_ENGAGEMENT=2026-12-kunde node orchestrator.js
@@ -215,19 +213,19 @@ For additional configuration details, tool installation instructions, and operat
 
 ## Bug Bounty Usage
 
-Conclave can also be used for authorized bug bounty reconnaissance and testing.
+PentestAgent can also support authorized bug bounty reconnaissance and testing.
 
-However, translating the program's rules into an engagement configuration is the responsibility of the operator.
+However, the operator is responsible for translating the bug bounty program's rules into the engagement configuration. The framework enforces the scope you provide, but it does not independently retrieve or interpret program policies.
 
-Before running an engagement:
+Before starting a bug bounty engagement:
 
-1. Include only hosts explicitly listed as in scope by the bug bounty program.
+1. Include only targets explicitly listed as in scope.
 2. Configure `max_rate_per_sec` according to the program's rate limits.
-3. Remove any tools or actions prohibited by the program.
-4. Do not run automated scanning if the program explicitly forbids it.
+3. Disable tools or actions that are not permitted.
+4. Do not run automated scans if the program prohibits them.
 5. Reference the program's policy URL in `authorization_doc`.
 
-**Conclave enforces the scope you configure. It does not independently retrieve, interpret, or validate bug bounty policies.**
+**The framework enforces your configuration. It does not replace the operator's responsibility to verify authorization.**
 
 ---
 
@@ -246,7 +244,7 @@ npm install
 
 ### Optional Security Tools
 
-The following tools are recommended for real engagements:
+The following tools can be integrated for real-world engagements:
 
 | Tool | Purpose |
 |---|---|
@@ -257,12 +255,12 @@ The following tools are recommended for real engagements:
 | `ffuf` | Web content discovery |
 | `curl` | HTTP requests and response inspection |
 | `sqlmap` | SQL injection verification (approval required) |
-| PostgreSQL | Persistent knowledge pool for multi-engagement environments |
+| PostgreSQL | Persistent knowledge storage for multi-engagement environments |
 
 ---
 
 ## License
 
-Conclave is released under the [MIT License](LICENSE).
+PentestAgent is released under the [MIT License](LICENSE).
 
 Copyright (c) 2026 Jakob Weilhartner.
