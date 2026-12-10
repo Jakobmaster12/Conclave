@@ -1,23 +1,30 @@
 {
   "engagement": {
-    "name": "localhost-lab",
-    "authorized_by": "Jakob Weilhartner",
-    "authorization_note": "Eigene Testumgebung, nur localhost. Keine fremden Systeme.",
-    "valid_until": "2027-12-31",
-    "active": true
+    "active": true,
+    "name": "localhost-demo",
+    "valid_until": null
+  },
+  "rules": {
+    "window": {}
   },
   "allow": {
     "hosts": ["127.0.0.1", "localhost", "::1"],
-    "ports": [80, 443, 3000, 5678, 8000, 8080, 8443, 9000],
-    "tools": ["nmap", "httpx", "nuclei", "ffuf", "whatweb", "curl"]
+    "exclude_hosts": [],
+    "ports": [80, 443, 8080, 8443, 3000],
+    "tools": ["whatweb", "curl", "httpx", "nmap", "ffuf", "nuclei"]
   },
   "deny": {
-    "note": "Alles was nicht ausdruecklich in allow steht, ist verboten. RFC1918 und oeffentliche IPs werden hart geblockt, auch wenn ein Agent sie vorschlaegt.",
-    "block_private_ranges": true,
+    "block_private_ranges": false,
     "block_public": true
   },
   "limits": {
     "max_rate_per_sec": 50,
-    "require_human_gate_for": ["exploit", "write", "bruteforce", "dos"]
+    "require_human_gate_for": ["intrusive", "exploit", "write", "bruteforce", "dos"]
+  },
+  "exploits": {
+    "allow": [],
+    "deny": ["CVE-2021-44228", "CVE-2021-41773"],
+    "max_per_host": 1,
+    "require_second_approval": true
   }
 }
